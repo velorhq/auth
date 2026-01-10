@@ -32,13 +32,16 @@ func (s *OTPService) GenerateAndSendOTP(ctx context.Context, userID uuid.UUID, p
 		return uuid.Nil, fmt.Errorf("failed to generate OTP: %w", err)
 	}
 
+	// Get the SHA256 hash of the OTP code. This is what is stored
+	hashedOtpCode := getSha256Hash(otpCode)
+
 	requestID := uuid.New()
 	expiresAt := time.Now().Add(5 * time.Minute)
 
 	otpRequest := &domain.OTPRequest{
 		RequestID: requestID,
 		UserID:    userID,
-		Code:      otpCode,
+		Code:      hashedOtpCode,
 		Purpose:   purpose,
 		Channel:   "sms",
 		ExpiresAt: expiresAt,
@@ -87,7 +90,7 @@ func (s *OTPService) VerifyOTP(ctx context.Context, requestID uuid.UUID, userID 
 	}
 
 	// Constant-time comparison to prevent timing attacks
-	if !security.ConstantTimeCompare(code, otpRequest.Code) {
+	if !security.ConstantTimeCompare(getSha256Hash(code), otpRequest.Code) {
 		return errors.ErrInvalidOTP
 	}
 

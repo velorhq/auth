@@ -2,7 +2,9 @@ package response
 
 import (
 	"encoding/json"
+	"log"
 	"net/http"
+	"runtime"
 )
 
 type APIResponse struct {
@@ -31,6 +33,12 @@ func Success(w http.ResponseWriter, statusCode int, data interface{}, meta inter
 }
 
 func Error(w http.ResponseWriter, statusCode int, code, message string) {
+
+	pc, _, _, _ := runtime.Caller(5)
+
+	fn := runtime.FuncForPC(pc)
+	log.Printf("[ERROR] called by: %s", fn.Name())
+
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(statusCode)
 

@@ -55,7 +55,8 @@ func NewAuthService(
 // Register handles user registration
 func (s *AuthService) Register(ctx context.Context, req dto.RegisterRequest, ipAddress string) (*dto.RegisterResponse, error) {
 	// Rate limiting
-	if err := s.rateLimiter.CheckRateLimit(ctx, "register", ipAddress, 3, time.Hour); err != nil {
+	// Maxes out at 5 requests every 10 minutes
+	if err := s.rateLimiter.CheckRateLimit(ctx, "register", ipAddress, 5, 10*time.Minute); err != nil {
 		return nil, errors.ErrTooManyRequests
 	}
 
@@ -111,13 +112,14 @@ func (s *AuthService) Register(ctx context.Context, req dto.RegisterRequest, ipA
 	}
 
 	device := &domain.Device{
-		ID:         deviceID,
-		UserID:     user.ID,
-		DeviceName: req.DeviceName,
-		DeviceType: "unknown",
-		IsTrusted:  false,
-		CreatedAt:  time.Now(),
-		LastSeenAt: time.Now(),
+		ID:            deviceID,
+		UserID:        user.ID,
+		DeviceName:    req.DeviceName,
+		LastIPAddress: ipAddress,
+		DeviceType:    "unknown",
+		IsTrusted:     false,
+		CreatedAt:     time.Now(),
+		LastSeenAt:    time.Now(),
 	}
 
 	if err := s.deviceRepo.Create(ctx, device); err != nil {
@@ -133,29 +135,30 @@ func (s *AuthService) Register(ctx context.Context, req dto.RegisterRequest, ipA
 }
 
 // Login handles user login and returns verification method
-func (s *AuthService) Login(ctx context.Context, req dto.LoginRequest, ipAddress string) (string, *dto.LoginResponse, error) {
-	// Rate limiting
-	if err := s.rateLimiter.CheckRateLimit(ctx, "login", ipAddress, 5, 15*time.Minute); err != nil {
-		return "", nil, errors.ErrTooManyRequests
+func (s *AuthService) Login(ctx context.Context, req dto.LoginRequest, ipAddress string) (*dto.LoginResponse, error) {
+	// // Rate limiting
+	if err := s.rateLimiter.CheckRateLimit(ctx, "login", ipAddress, 5, 10*time.Minute); err != nil {
+		return nil, errors.ErrTooManyRequests
 	}
 
 	// Find user
 	user, err := s.userRepo.FindByEmailOrPhone(ctx, req.Email, req.Phone)
 	if err != nil {
-		return "", nil, errors.ErrInvalidCredentials
+		return nil, errors.ErrInvalidCredentials
 	}
 
 	// Check if account is locked
 	if user.IsAccountLocked() {
-		return "", nil, errors.ErrAccountLocked
+		return nil, errors.ErrAccountLocked
 	}
 
 	// Verify password
 	valid, err := security.VerifyPassword(req.Password, user.PasswordHash)
 	if err != nil || !valid {
+		fmt.Printf("[LOGIN_SERVICE] Error: %w\n", err)
 		// Increment failed attempts
 		s.userRepo.IncrementFailedAttempts(ctx, user.ID)
-		return "", nil, errors.ErrInvalidCredentials
+		return nil, errors.ErrInvalidCredentials
 	}
 
 	// Reset failed attempts on successful password verification
@@ -171,23 +174,25 @@ func (s *AuthService) Login(ctx context.Context, req dto.LoginRequest, ipAddress
 		// Generate and send OTP
 		otpRequestID, err := s.otpService.GenerateAndSendOTP(ctx, user.ID, user.Phone, "login")
 		if err != nil {
-			return "", nil, fmt.Errorf("failed to generate OTP: %w", err)
+			return nil, fmt.Errorf("failed to generate OTP: %w", err)
 		}
 		requestID = &otpRequestID
 	}
 
 	// Generate verification token
-	verificationToken, err := s.tokenService.GenerateVerificationToken(user.ID, "login", verificationMethod)
+	deviceID, _ := uuid.Parse(req.DeviceID)
+	verificationToken, err := s.tokenService.GenerateVerificationToken(user.ID, deviceID, "login", verificationMethod)
 	if err != nil {
-		return "", nil, fmt.Errorf("failed to generate verification token: %w", err)
+		return nil, fmt.Errorf("failed to generate verification token: %w", err)
 	}
 
 	response := &dto.LoginResponse{
 		VerificationMethod: verificationMethod,
 		RequestID:          requestID.String(),
+		VerificationToken:  verificationToken,
 	}
 
-	return verificationToken, response, nil
+	return response, nil
 }
 
 func (s *AuthService) VerifyEmail(ctx context.Context, token string) error {

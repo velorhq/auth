@@ -17,7 +17,13 @@ func NewRateLimiter(client *redis.Client) *RateLimiter {
 }
 
 // CheckRateLimit checks if a rate limit has been exceeded
-func (r *RateLimiter) CheckRateLimit(ctx context.Context, action, identifier string, limit int, window time.Duration) error {
+func (r *RateLimiter) CheckRateLimit(
+	ctx context.Context,
+	action,
+	identifier string,
+	limit int,
+	window time.Duration,
+) error {
 	key := fmt.Sprintf("rate_limit:%s:%s", action, identifier)
 
 	// Get current count

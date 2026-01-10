@@ -4,7 +4,9 @@ import (
 	"encoding/json"
 	"net/http"
 
+	"github.com/google/uuid"
 	"github.com/velorhq/auth/internal/dto"
+	"github.com/velorhq/auth/internal/repository/postgres"
 	"github.com/velorhq/auth/internal/security"
 	"github.com/velorhq/auth/internal/service"
 	"github.com/velorhq/auth/pkg/response"

@@ -65,6 +65,7 @@ func main() {
 	passcodeService := service.NewPasscodeService(userRepo, rateLimiter)
 
 	sessionService := service.NewSessionService(
+		userRepo,
 		sessionRepo,
 		deviceRepo,
 		sessionCache,

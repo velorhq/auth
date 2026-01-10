@@ -10,6 +10,7 @@ import (
 	"github.com/jmoiron/sqlx"
 	"github.com/velorhq/auth/internal/domain"
 	"github.com/velorhq/auth/internal/errors"
+	"github.com/velorhq/auth/pkg/logger"
 )
 
 type UserRepository struct {
@@ -48,6 +49,14 @@ func (r *UserRepository) Create(ctx context.Context, user *domain.User) error {
 
 // FindByID finds a user by ID
 func (r *UserRepository) FindByID(ctx context.Context, id uuid.UUID) (*domain.User, error) {
+	if r == nil {
+		panic("UserRepository is nil")
+	}
+	if r.db == nil {
+		panic("UserRepository.db is nil")
+	}
+
+	logger.Info("Inside here")
 	var user domain.User
 	query := `
 		SELECT id, email, phone, password_hash, passcode_hash, kyc_level,

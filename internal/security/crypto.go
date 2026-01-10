@@ -9,57 +9,17 @@ import (
 	"fmt"
 	"io"
 
-	"golang.org/x/crypto/argon2"
-)
-
-const (
-	// Argon2id parameters
-	ArgonTime      = 3
-	ArgonMemory    = 64 * 1024 // 64 mb
-	ArgonThreads   = 4
-	ArgonKeyLength = 32
-	SaltLength     = 16
+	"github.com/alexedwards/argon2id"
 )
 
 // HashPassword hashes a password using Argon2id
 func HashPassword(password string) (string, error) {
-	salt := make([]byte, SaltLength)
-	if _, err := rand.Read(salt); err != nil {
-		return "", fmt.Errorf("failed to generate salt: %w", err)
-	}
-
-	hash := argon2.IDKey([]byte(password), salt, ArgonTime, ArgonMemory, ArgonThreads, ArgonKeyLength)
-
-	// Format: $argon2id$salt$hash (base64 encoded)
-	encoded := fmt.Sprintf("$argon2id$%s$%s", base64.RawStdEncoding.EncodeToString(salt), base64.RawStdEncoding.EncodeToString(hash))
-
-	return encoded, nil
+	return argon2id.CreateHash(password, argon2id.DefaultParams)
 }
 
 // VerifyPassword verifies a password against an Argon2id hash using constant time compare
-func VerifyPassword(password, encodedHash string) (bool, error) {
-	var salt, hash []byte
-
-	// Parse the encoded hash
-	_, err := fmt.Sscanf(encodedHash, "$argon2id$%s$%s", &salt, &hash)
-	if err != nil {
-		return false, fmt.Errorf("invalid hash format: %w", err)
-	}
-
-	saltBytes, err := base64.RawStdEncoding.DecodeString(string(salt))
-	if err != nil {
-		return false, fmt.Errorf("failed to decode salt: %w", err)
-	}
-
-	hashBytes, err := base64.RawStdEncoding.DecodeString(string(hash))
-	if err != nil {
-		return false, fmt.Errorf("failed to decode hash: %w", err)
-	}
-
-	// Compute hash for provided password
-	computedHash := argon2.IDKey([]byte(password), saltBytes, ArgonTime, ArgonMemory, ArgonThreads, ArgonKeyLength)
-
-	return subtle.ConstantTimeCompare(hashBytes, computedHash) == 1, nil
+func VerifyPassword(password, hash string) (bool, error) {
+	return argon2id.ComparePasswordAndHash(password, hash)
 }
 
 // GenerateSecureToken generates a cryptographically secure random token

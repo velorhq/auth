@@ -24,6 +24,7 @@ type SessionService struct {
 }
 
 func NewSessionService(
+	userRepo *postgres.UserRepository,
 	sessionRepo *postgres.SessionRepository,
 	deviceRepo *postgres.DeviceRepository,
 	sessionCache *redis.SessionCache,
@@ -31,6 +32,7 @@ func NewSessionService(
 	encryptionKey []byte,
 ) *SessionService {
 	return &SessionService{
+		userRepo:      userRepo,
 		sessionRepo:   sessionRepo,
 		deviceRepo:    deviceRepo,
 		sessionCache:  sessionCache,
@@ -63,27 +65,32 @@ func (s *SessionService) CreateSession(
 	// Generate tokens
 	user, err := s.userRepo.FindByID(ctx, userID)
 	if err != nil {
+		fmt.Printf("failed to find user: %w\n", err)
 		return nil, fmt.Errorf("failed to find user: %w", err)
 	}
 
-	accessToken, accessExpiry, err := s.tokenService.GenerateAccessToken(userID, sessionID, user.Email, user.Phone)
+	accessToken, accessExpiry, err := s.tokenService.GenerateAccessToken(userID, sessionID, deviceID, user.Email, user.Phone)
 	if err != nil {
+		fmt.Printf("faiiled to generate access token: %w\n", err)
 		return nil, fmt.Errorf("failed to generate access token: %w", err)
 	}
 
 	refreshToken, refreshExpiry, err := s.tokenService.GenerateRefreshToken(userID, sessionID)
 	if err != nil {
+		fmt.Printf("failed to generate refresh token: %w\n", err)
 		return nil, fmt.Errorf("failed to generate refresh token: %w", err)
 	}
 
 	sharedSecret, secretExpiry, err := s.tokenService.GenerateSharedSecret()
 	if err != nil {
+		fmt.Printf("failed to generate shared secret: %w\n", err)
 		return nil, fmt.Errorf("failed to generate shared secret: %w", err)
 	}
 
 	// Encrypt shared secret before storing
 	encryptedSecret, err := security.EncryptAES([]byte(sharedSecret), s.encryptionKey)
 	if err != nil {
+		fmt.Printf("failed to encrypt shared secret: %w\n", err)
 		return nil, fmt.Errorf("failed to encrypt shared secret: %w", err)
 	}
 
@@ -163,7 +170,7 @@ func (s *SessionService) RefreshSession(ctx context.Context, refreshTokenString 
 	}
 
 	// Get session
-	session, err := s.sessionRepo.FindByID(ctx, claims.SessionID)
+	session, err := s.sessionRepo.FindByID(ctx, *claims.SessionID)
 	if err != nil {
 		return nil, errors.ErrSessionNotFound
 	}
@@ -188,6 +195,7 @@ func (s *SessionService) RefreshSession(ctx context.Context, refreshTokenString 
 	accessToken, accessExpiry, err := s.tokenService.GenerateAccessToken(
 		session.UserID,
 		session.ID,
+		session.DeviceID,
 		user.Email,
 		user.Phone,
 	)

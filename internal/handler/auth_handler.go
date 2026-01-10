@@ -2,6 +2,7 @@ package handler
 
 import (
 	"encoding/json"
+	"log"
 	"net/http"
 
 	"github.com/velorhq/auth/internal/dto"
@@ -38,6 +39,7 @@ func (h *AuthHandler) Register(w http.ResponseWriter, r *http.Request) {
 	ipAddress := getClientIP(r)
 	result, err := h.authService.Register(r.Context(), req, ipAddress)
 	if err != nil {
+		log.Printf("[-] REGISTER_HANDLER_ERROR: %w\n", err)
 		handleServiceError(w, err)
 		return
 	}
@@ -59,14 +61,12 @@ func (h *AuthHandler) Login(w http.ResponseWriter, r *http.Request) {
 	}
 
 	ipAddress := getClientIP(r)
-	verificationToken, result, err := h.authService.Login(r.Context(), req, ipAddress)
+	result, err := h.authService.Login(r.Context(), req, ipAddress)
 	if err != nil {
 		handleServiceError(w, err)
 		return
 	}
 
-	// Set verification token in response header
-	w.Header().Set("X-Verification-Token", verificationToken)
 	response.Success(w, http.StatusOK, result, nil)
 }
 

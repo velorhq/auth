@@ -40,6 +40,7 @@ type DatabaseConfig struct {
 type RedisConfig struct {
 	Host     string
 	Port     int
+	User     string
 	Password string
 	DB       int
 }
@@ -86,6 +87,7 @@ func Load() (*Config, error) {
 			Host:     getEnv("REDIS_HOST", "localhost"),
 			Port:     getEnvAsInt("REDIS_PORT", 6379),
 			Password: getEnv("REDIS_PASSWORD", ""),
+			User:     getEnv("REDIS_USER", ""),
 			DB:       getEnvAsInt("REDIS_DB", 0),
 		},
 		RabbitMQ: RabbitMQConfig{

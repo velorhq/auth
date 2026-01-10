@@ -2,9 +2,9 @@ package handler
 
 import (
 	"encoding/json"
+	"net"
 	"net/http"
 
-	"github.com/google/uuid"
 	"github.com/velorhq/auth/internal/dto"
 	"github.com/velorhq/auth/internal/service"
 	"github.com/velorhq/auth/pkg/response"
@@ -74,11 +74,10 @@ func (h *VerificationHandler) VerifyOTP(w http.ResponseWriter, r *http.Request) 
 
 	// If purpose is login, create session
 	if req.Purpose == "login" {
-		deviceID, _ := uuid.Parse(r.Header.Get("X-Device-ID"))
 		ipAddress := getClientIP(r)
 		userAgent := r.UserAgent()
 
-		session, err := h.sessionService.CreateSession(r.Context(), req.UserID, deviceID, ipAddress, userAgent)
+		session, err := h.sessionService.CreateSession(r.Context(), req.UserID, *claims.DeviceID, ipAddress, userAgent)
 		if err != nil {
 			handleServiceError(w, err)
 			return
@@ -126,11 +125,10 @@ func (h *VerificationHandler) VerifyPasscode(w http.ResponseWriter, r *http.Requ
 
 	// If purpose is login, create session
 	if req.Purpose == "login" {
-		deviceID, _ := uuid.Parse(r.Header.Get("X-Device-ID"))
 		ipAddress := getClientIP(r)
 		userAgent := r.UserAgent()
 
-		session, err := h.sessionService.CreateSession(r.Context(), req.UserID, deviceID, ipAddress, userAgent)
+		session, err := h.sessionService.CreateSession(r.Context(), req.UserID, *claims.DeviceID, ipAddress, userAgent)
 		if err != nil {
 			handleServiceError(w, err)
 			return
@@ -176,7 +174,19 @@ func getClientIP(r *http.Request) string {
 	if forwarded != "" {
 		return forwarded
 	}
-	return r.RemoteAddr
+	host, _, err := net.SplitHostPort(r.RemoteAddr)
+	if err != nil {
+		return ""
+	}
+
+	ip := net.ParseIP(host)
+
+	// handle loopback ip's for testing
+	if ip.IsLoopback() && ip.To4() == nil {
+		ip = net.IPv4(127, 0, 0, 1)
+	}
+
+	return ip.String()
 }
 
 func extractToken(r *http.Request) string {

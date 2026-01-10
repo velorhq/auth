@@ -2,3 +2,9 @@
 *.env
 *.env.local
 *.env.prod
+
+# Binaries
+bin/
+
+# tmp
+tmp/

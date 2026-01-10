@@ -22,7 +22,7 @@ type LoginRequest struct {
 type VerifyOTPRequest struct {
 	OTP       string    `json:"otp" validate:"required,len=6,numeric"`
 	UserID    uuid.UUID `json:"user_id" validate:"required,uuid"`
-	RequestID uuid.UUID `json:"device_id" validate:"required,uuid"`
+	RequestID uuid.UUID `json:"request_id" validate:"required,uuid"`
 	Purpose   string    `json:"purpose" validate:"required,oneof=login transaction password_reset email_verification"`
 }
 

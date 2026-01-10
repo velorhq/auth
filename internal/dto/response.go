@@ -25,6 +25,7 @@ type RegisterResponse struct {
 type LoginResponse struct {
 	VerificationMethod string `json:"verification_method"`  // OTP or PASSCODE
 	RequestID          string `json:"request_id,omitempty"` // Only for OTP
+	VerificationToken  string `json:"verification_token"`
 }
 
 type AuthSuccessResponse struct {

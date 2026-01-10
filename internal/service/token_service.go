@@ -17,13 +17,14 @@ type TokenService struct {
 }
 
 type TokenClaims struct {
-	UserID             uuid.UUID `json:"user_id"`
-	Email              string    `json:"email,omitempty"`
-	Phone              string    `json:"phone,omitempty"`
-	SessionID          uuid.UUID `json:"session_id,omitempty"`
-	TokenType          string    `json:"token_type"`                    // "access", "refresh", "verification"
-	Purpose            string    `json:"purpose,omitempty"`             // For verification tokens
-	VerificationMethod string    `json:"verification_method,omitempty"` // "OTP" or "PASSCODE"
+	UserID             uuid.UUID  `json:"user_id"`
+	Email              string     `json:"email,omitempty"`
+	Phone              string     `json:"phone,omitempty"`
+	SessionID          *uuid.UUID `json:"session_id,omitempty"`
+	DeviceID           *uuid.UUID `json:"device_id,omitempty"`
+	TokenType          string     `json:"token_type"`                    // "access", "refresh", "verification"
+	Purpose            string     `json:"purpose,omitempty"`             // For verification tokens
+	VerificationMethod string     `json:"verification_method,omitempty"` // "OTP" or "PASSCODE"
 	jwt.RegisteredClaims
 }
 
@@ -36,14 +37,21 @@ func NewTokenService(accessSecret, refreshSecret, verifySecret string) *TokenSer
 }
 
 // GenerateAccessToken generates a JWT access token (15 minutes)
-func (s *TokenService) GenerateAccessToken(userID, sessionID uuid.UUID, email, phone string) (string, time.Time, error) {
+func (s *TokenService) GenerateAccessToken(
+	userID,
+	sessionID,
+	deviceID uuid.UUID,
+	email,
+	phone string,
+) (string, time.Time, error) {
 	expiresAt := time.Now().Add(15 * time.Minute)
 
 	claims := &TokenClaims{
 		UserID:    userID,
 		Email:     email,
 		Phone:     phone,
-		SessionID: sessionID,
+		SessionID: &sessionID,
+		DeviceID:  &deviceID,
 		TokenType: "access",
 		RegisteredClaims: jwt.RegisteredClaims{
 			ExpiresAt: jwt.NewNumericDate(expiresAt),
@@ -68,7 +76,7 @@ func (s *TokenService) GenerateRefreshToken(userID, sessionID uuid.UUID) (string
 
 	claims := TokenClaims{
 		UserID:    userID,
-		SessionID: sessionID,
+		SessionID: &sessionID,
 		TokenType: "refresh",
 		RegisteredClaims: jwt.RegisteredClaims{
 			ExpiresAt: jwt.NewNumericDate(expiresAt),
@@ -87,11 +95,12 @@ func (s *TokenService) GenerateRefreshToken(userID, sessionID uuid.UUID) (string
 }
 
 // GenerateVerificationToken generates a short-lived token for OTP/Passcode verification
-func (s *TokenService) GenerateVerificationToken(userID uuid.UUID, purpose, verificationMethod string) (string, error) {
+func (s *TokenService) GenerateVerificationToken(userID, deviceID uuid.UUID, purpose, verificationMethod string) (string, error) {
 	expiresAt := time.Now().Add(5 * time.Minute)
 
 	claims := TokenClaims{
 		UserID:             userID,
+		DeviceID:           &deviceID,
 		TokenType:          "verification",
 		Purpose:            purpose,
 		VerificationMethod: verificationMethod,
